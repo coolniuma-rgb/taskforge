@@ -1,0 +1,23 @@
+{
+  "iter_id": "iter_002",
+  "hypothesis": "Add TopUpBounty crowdfunding escrow, category/status filtering routes in gnoweb Render(), and comprehensive edge-case tests to raise Technical Quality & User Appeal SOTA score.",
+  "model": "chat",
+  "max_retries": 3,
+  "timeout_sec": 180,
+  "context_files": [
+    "src/r/taskforge/taskforge.gno",
+    "src/r/taskforge/render.gno",
+    "src/r/taskforge/taskforge_test.gno"
+  ],
+  "steps": [
+    "In src/r/taskforge/taskforge.gno: add TopUpBounty(cur realm, id int64) allowing anyone to attach additional ugnot (via runtime.AssertOriginCall() + unsafe.OriginSend()) to an OPEN or CLAIMED bounty, increasing b.RewardUgnot and totalEscrowed, and emitting a BountyToppedUp event.",
+    "In src/r/taskforge/taskforge.gno: add ReleaseClaim(cur realm, id int64) allowing the assigned worker to voluntarily release a CLAIMED bounty back to OPEN status (clearing Worker and AgentURI) and emitting ClaimReleased.",
+    "In src/r/taskforge/render.gno: add status filter links on the home page ([All](?) | [Open](?status/OPEN) | [Claimed](?status/CLAIMED) | [Completed](?status/COMPLETED)) and handle `status/<STATUS>` routes cleanly in Render(path).",
+    "In src/r/taskforge/taskforge_test.gno: preserve existing 3 tests and add at least 6 new unit tests covering: (1) TopUpBounty accounting & payout, (2) ReleaseClaim & re-claim by another agent, (3) CancelBounty on expired CLAIMED bounty after advancing block height with testing.SkipHeights, (4) unauthorized ApproveAndPay / SubmitWork / RejectSubmission panics via revive(), (5) invalid PostBounty inputs (empty title, zero ugnot, non-positive duration) via revive(), (6) Render('status/OPEN') and Render('status/COMPLETED') filtering.",
+    "Use exact Gno 0.9 APIs already working in taskforge.gno (cur.Previous().Address(), cur.Address(), banker.NewBanker(banker.BankerTypeRealmSend, cur), cross(cur), revive()). Keep gnomod.toml path gno.land/r/g16vny0uvtqrj6me4hxstuteqwyn4snye8hfe7l4/taskforge unchanged."
+  ],
+  "verify_cmd": "cd src/r/taskforge && GNOROOT=/Users/cuimengyuan/.gemini/antigravity/scratch/tools/gno /Users/cuimengyuan/.gemini/antigravity/scratch/tools/bin/gno test -v .",
+  "forbidden_paths": [
+    "src/r/taskforge/gnomod.toml"
+  ]
+}

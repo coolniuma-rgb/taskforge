@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -20,7 +21,6 @@ def eval_metric_mode(cfg: dict[str, Any]) -> dict[str, Any]:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 
-    # Example deterministic benchmark (replace with real competition CV / benchmark)
     test_cases = [10, 100, 1000, 5000]
     t0 = time.perf_counter()
     outputs = [module.solve(x) for x in test_cases]
@@ -29,8 +29,6 @@ def eval_metric_mode(cfg: dict[str, Any]) -> dict[str, Any]:
     expected = [x * (x + 1) // 2 for x in test_cases]
     correct = sum(1 for a, b in zip(outputs, expected) if a == b)
     accuracy = correct / len(test_cases)
-
-    # Higher is better: accuracy * 100 minus small latency penalty
     score = round(accuracy * 100.0 - min(elapsed_ms * 0.01, 10.0), 4)
     return {
         "metric_name": cfg.get("metric_name", "score"),
@@ -46,54 +44,71 @@ def eval_metric_mode(cfg: dict[str, Any]) -> dict[str, Any]:
 
 
 def eval_hackathon_mode(cfg: dict[str, Any]) -> dict[str, Any]:
-    """Hackathon engineering gate evaluator (e.g. Stellar Hacks 100-pt rubric)."""
+    """Granular 100-pt rubric evaluator for Gnome Tavern (Gno.land) SOTA-Loop."""
     gates = cfg.get("hackathon_gates", {})
     checks: dict[str, Any] = {}
-    auto_score = 0.0
+    score = 0.0
 
-    # Gate 1: Build check (15 pts)
+    # 1. Gno build & unit tests (20 pts pass + up to 20 pts test breadth + up to 10 pts gas)
     build_cmd = gates.get("build_cmd", "").strip()
+    passed_tests = 0
+    avg_gas = 0
+    build_ok = False
     if build_cmd:
         res = subprocess.run(build_cmd, cwd=PROJECT_ROOT, shell=True, text=True, capture_output=True)
-        checks["build_ok"] = res.returncode == 0
-        if res.returncode == 0:
-            auto_score += 15.0
-    else:
-        checks["build_ok"] = True
-        auto_score += 15.0
+        build_ok = res.returncode == 0
+        out = res.stdout + "\n" + res.stderr
+        passed_tests = len(re.findall(r"--- PASS:\s+Test\w+", out))
+        gas_vals = [int(x) for x in re.findall(r"--- GAS:\s+(\d+)", out)]
+        if gas_vals:
+            avg_gas = sum(gas_vals) // len(gas_vals)
+        if build_ok:
+            score += 20.0
+            score += min(passed_tests * 2.0, 20.0)
+            if avg_gas > 0 and avg_gas <= 15_000_000:
+                score += 10.0
+            elif avg_gas > 0:
+                score += max(0.0, 10.0 - (avg_gas - 15_000_000) / 5_000_000)
+    checks["build_ok"] = build_ok
+    checks["passed_gno_tests"] = passed_tests
+    checks["avg_gas"] = avg_gas
 
-    # Gate 2: Test suite check (25 pts)
+    # 2. Agent CLI & Python test check (10 pts)
     test_cmd = gates.get("test_cmd", "").strip()
+    tests_ok = True
     if test_cmd:
         res = subprocess.run(test_cmd, cwd=PROJECT_ROOT, shell=True, text=True, capture_output=True)
-        checks["tests_ok"] = res.returncode == 0
-        if res.returncode == 0:
-            auto_score += 25.0
-    else:
-        checks["tests_ok"] = True
-        auto_score += 25.0
+        tests_ok = res.returncode == 0
+    if tests_ok:
+        score += 10.0
+    checks["tests_ok"] = tests_ok
 
-    # Gate 3: Required docs/files (20 pts)
+    # 3. Required deliverables check (5 pts)
     req_files = gates.get("required_files", ["README.md"])
     missing = [f for f in req_files if not (PROJECT_ROOT / f).exists()]
     checks["missing_files"] = missing
     if not missing:
-        auto_score += 20.0
+        score += 5.0
 
-    # Gate 4: Deployment proof e.g. Stellar Testnet contract_id / tx_hash (40 pts)
+    # 4. Deployment proofs: Testnet (20 pts) + Mainnet (15 pts)
     proof_rel = gates.get("testnet_proof_file", "")
-    proof_ok = False
+    testnet_ok = False
+    mainnet_ok = False
     if proof_rel and (PROJECT_ROOT / proof_rel).exists():
         proof = json.loads((PROJECT_ROOT / proof_rel).read_text(encoding="utf-8"))
-        proof_ok = bool(proof.get("contract_id") or proof.get("tx_hash"))
-    checks["deployment_proof_ok"] = proof_ok
-    if proof_ok:
-        auto_score += 40.0
+        testnet_ok = bool(proof.get("tx_hash") and proof.get("realm_path"))
+        mainnet_ok = bool(proof.get("mainnet_tx_hash") and proof.get("mainnet_realm_path"))
+    if testnet_ok:
+        score += 20.0
+    if mainnet_ok:
+        score += 15.0
+    checks["testnet_deployed"] = testnet_ok
+    checks["mainnet_deployed"] = mainnet_ok
 
     return {
-        "metric_name": "hackathon_gate_score",
+        "metric_name": "hackathon_sota_score",
         "direction": "higher",
-        "primary_metric": auto_score,
+        "primary_metric": round(score, 2),
         "details": checks,
     }
 
