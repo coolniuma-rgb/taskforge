@@ -480,3 +480,103 @@ func TestRenderStatusFilters(cur realm, t *testing.T) {
 
 	_ = openID
 }
+
+func TestBountyCommentsAndOpenIDs(cur realm, t *testing.T) {
+	defer resetState()
+
+	pkgAddr := chain.PackageAddress("gno.land/r/g16vny0uvtqrj6me4hxstuteqwyn4snye8hfe7l4/taskforge")
+	poster := address("g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5")
+	worker := address("g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj")
+	commenter := address("g1w4ek2u33ta047am7z2l4m2xg8g7g0z9g6f7h0g")
+	reward := chain.NewCoins(chain.NewCoin(Denom, 100_000))
+
+	testing.SetOriginCaller(poster)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(reward)
+	testing.IssueCoins(pkgAddr, reward)
+	id := PostBounty(cross(cur), "Commentable Task", "Discussion target", "ok", 100)
+	testing.SetOriginSend(nil)
+
+	// Initially exactly one open bounty ID
+	openIDs := GetOpenBountyIDs()
+	if len(openIDs) != 1 || openIDs[0] != id {
+		t.Fatalf("expected open ids [%d], got %v", id, openIDs)
+	}
+
+	// Empty comment must panic
+	testing.SetOriginCaller(commenter)
+	testing.SetRealm(testing.NewUserRealm(commenter))
+	if r := revive(func() {
+		AddComment(cross(cur), id, "   ")
+	}); r == nil {
+		t.Fatalf("expected panic for empty comment body")
+	}
+
+	// Missing bounty must panic
+	if r := revive(func() {
+		AddComment(cross(cur), 9999, "hello")
+	}); r == nil {
+		t.Fatalf("expected panic for comment on missing bounty")
+	}
+
+	// Valid comment is appended with author + height
+	AddComment(cross(cur), id, "When is the deadline exactly?")
+	b := findBounty(id)
+	if len(b.Comments) != 1 {
+		t.Fatalf("expected 1 comment, got %d", len(b.Comments))
+	}
+	if b.Comments[0].Author != commenter {
+		t.Fatalf("expected comment author %s, got %s", commenter.String(), b.Comments[0].Author.String())
+	}
+	if b.Comments[0].Body != "When is the deadline exactly?" {
+		t.Fatalf("unexpected comment body: %s", b.Comments[0].Body)
+	}
+
+	// Detail render shows the comment
+	detail := Render("bounty/1")
+	if !strings.Contains(detail, "Discussion") || !strings.Contains(detail, "When is the deadline exactly?") {
+		t.Fatalf("bounty detail render missing comment content")
+	}
+
+	// Claiming removes the bounty from open IDs
+	testing.SetOriginCaller(worker)
+	testing.SetRealm(testing.NewUserRealm(worker))
+	ClaimBounty(cross(cur), id, "mcp://worker")
+	if ids := GetOpenBountyIDs(); len(ids) != 0 {
+		t.Fatalf("expected no open ids after claim, got %v", ids)
+	}
+}
+
+func TestAgentProfileUpdate(cur realm, t *testing.T) {
+	defer resetState()
+
+	agent := address("g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj")
+
+	testing.SetOriginCaller(agent)
+	testing.SetRealm(testing.NewUserRealm(agent))
+	RegisterAgent(cross(cur), "First Agent Name", "code,audit", "mcp://old-endpoint")
+
+	if GetAgentCount() != 1 {
+		t.Fatalf("expected 1 agent after first registration, got %d", GetAgentCount())
+	}
+
+	// Second registration updates in place without a duplicate
+	RegisterAgent(cross(cur), "Updated Agent Name", "code,audit,research", "mcp://new-endpoint")
+	if GetAgentCount() != 1 {
+		t.Fatalf("expected 1 agent after update, got %d", GetAgentCount())
+	}
+
+	ag := findAgent(agent)
+	if ag == nil {
+		t.Fatalf("expected agent profile to exist")
+	}
+	if ag.Name != "Updated Agent Name" {
+		t.Fatalf("expected updated name, got %s", ag.Name)
+	}
+	if ag.Capabilities != "code,audit,research" {
+		t.Fatalf("expected updated capabilities, got %s", ag.Capabilities)
+	}
+	if ag.Endpoint != "mcp://new-endpoint" {
+		t.Fatalf("expected updated endpoint, got %s", ag.Endpoint)
+	}
+}
