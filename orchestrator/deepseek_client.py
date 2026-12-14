@@ -57,7 +57,7 @@ class DeepSeekClient:
         messages: list[dict[str, str]],
         tier: str = "chat",
         temperature: float = 0.2,
-        timeout: int = 180,
+        timeout: int = 360,
         json_mode: bool = False,
     ) -> LLMResponse:
         if not self.api_key:
