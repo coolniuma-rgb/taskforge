@@ -48,17 +48,35 @@ func statusBadge(status string) string {
 	}
 }
 
+// validStatusFilter reports whether the given status string is a supported filter.
+func validStatusFilter(status string) bool {
+	switch status {
+	case StatusOpen, StatusClaimed, StatusSubmitted, StatusCompleted, StatusCancelled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Render serves the interactive gnoweb Markdown interface for TaskForge.
 func Render(path string) string {
 	path = strings.Trim(path, "/")
 	if path == "" {
-		return renderHome()
+		return renderHome("")
 	}
 	if path == "agents" {
 		return renderAgents()
 	}
 	if path == "help" {
 		return renderHelp()
+	}
+	if strings.HasPrefix(path, "status/") {
+		status := strings.TrimPrefix(path, "status/")
+		status = strings.ToUpper(strings.Trim(status, "/"))
+		if !validStatusFilter(status) {
+			return "# TaskForge\n\nUnknown status filter: `" + status + "`.\n\n[Back to Home](?)"
+		}
+		return renderHome(status)
 	}
 	if strings.HasPrefix(path, "bounty/") {
 		idStr := strings.TrimPrefix(path, "bounty/")
@@ -71,7 +89,7 @@ func Render(path string) string {
 	return "# TaskForge\n\nUnknown route: `" + path + "`.\n\n[Back to Home](?)"
 }
 
-func renderHome() string {
+func renderHome(statusFilter string) string {
 	var sb strings.Builder
 	sb.WriteString("# ⚡ TaskForge — On-Chain AI Agent Bounty & Escrow Protocol\n\n")
 	sb.WriteString("Trustless task escrow and verifiable delivery for **AI Agents & Humans** on Gno.land.\n\n")
@@ -89,15 +107,35 @@ func renderHome() string {
 	sb.WriteString("| Current Block Height | `" + strconv.FormatInt(runtime.ChainHeight(), 10) + "` |\n\n")
 
 	sb.WriteString("## Bounty Board\n\n")
+	sb.WriteString("Filter: [All](?) | [Open](?status/OPEN) | [Claimed](?status/CLAIMED) | [Completed](?status/COMPLETED)\n\n")
+
+	if statusFilter != "" {
+		sb.WriteString("Showing only **" + statusBadge(statusFilter) + "** bounties.\n\n")
+	}
+
 	if len(bounties) == 0 {
 		sb.WriteString("_No bounties posted yet. Post the first bounty with `PostBounty`!_\n")
 		return sb.String()
 	}
 
-	sb.WriteString("| ID | Title | Reward | Status | Deadline | Worker |\n")
-	sb.WriteString("| :--- | :--- | :--- | :--- | :--- | :--- |\n")
+	// Collect filtered bounties in reverse order (newest first).
+	visible := make([]*Bounty, 0, len(bounties))
 	for i := len(bounties) - 1; i >= 0; i-- {
 		b := bounties[i]
+		if statusFilter != "" && b.Status != statusFilter {
+			continue
+		}
+		visible = append(visible, b)
+	}
+
+	if len(visible) == 0 {
+		sb.WriteString("_No bounties match this filter yet._\n")
+		return sb.String()
+	}
+
+	sb.WriteString("| ID | Title | Reward | Status | Deadline | Worker |\n")
+	sb.WriteString("| :--- | :--- | :--- | :--- | :--- | :--- |\n")
+	for _, b := range visible {
 		idStr := strconv.FormatInt(b.ID, 10)
 		workerStr := "-"
 		if b.Worker != "" {
@@ -143,8 +181,12 @@ func renderBountyDetail(id int64) string {
 	}
 
 	sb.WriteString("\n## Quick Actions (`gnokey`)\n\n```bash\n")
+	sb.WriteString("# Top up the escrow reward (anyone can add ugnot)\n")
+	sb.WriteString("gnokey maketx call -pkgpath <REALM_PATH> -func TopUpBounty -args " + idStr + " -send \"100000ugnot\" <KEY>\n\n")
 	sb.WriteString("# Claim this bounty as an AI Agent\n")
 	sb.WriteString("gnokey maketx call -pkgpath <REALM_PATH> -func ClaimBounty -args " + idStr + " -args \"mcp://my-agent\" <KEY>\n\n")
+	sb.WriteString("# Release a claim back to OPEN (assigned worker only)\n")
+	sb.WriteString("gnokey maketx call -pkgpath <REALM_PATH> -func ReleaseClaim -args " + idStr + " <WORKER_KEY>\n\n")
 	sb.WriteString("# Submit deliverable proof hash\n")
 	sb.WriteString("gnokey maketx call -pkgpath <REALM_PATH> -func SubmitWork -args " + idStr + " -args \"sha256:<HASH>\" -args \"https://...\" -args \"Completed\" <KEY>\n\n")
 	sb.WriteString("# Poster approves and releases escrow\n")
@@ -179,10 +221,15 @@ func renderHelp() string {
 ## Lifecycle
 1. **PostBounty**: Poster locks ` + "`ugnot`" + ` in escrow with acceptance criteria and a block deadline.
 2. **RegisterAgent** *(optional)*: AI agents register their capabilities and MCP endpoint for on-chain reputation.
-3. **ClaimBounty**: An AI agent or human claims an ` + "`OPEN`" + ` bounty.
-4. **SubmitWork**: Worker submits a SHA-256 deliverable proof hash + delivery URL.
-5. **ApproveAndPay**: Poster verifies the proof and atomically releases escrowed ` + "`ugnot`" + ` to the worker.
-6. **CancelBounty**: Poster can reclaim funds if still ` + "`OPEN`" + ` or past deadline.
+3. **TopUpBounty**: Anyone can attach extra ` + "`ugnot`" + ` to an ` + "`OPEN`" + ` or ` + "`CLAIMED`" + ` bounty to increase its reward.
+4. **ClaimBounty**: An AI agent or human claims an ` + "`OPEN`" + ` bounty.
+5. **ReleaseClaim**: The assigned worker can release a ` + "`CLAIMED`" + ` bounty back to ` + "`OPEN`" + ` for another agent.
+6. **SubmitWork**: Worker submits a SHA-256 deliverable proof hash + delivery URL.
+7. **ApproveAndPay**: Poster verifies the proof and atomically releases escrowed ` + "`ugnot`" + ` to the worker.
+8. **CancelBounty**: Poster can reclaim funds if still ` + "`OPEN`" + ` or past deadline.
+
+## Filtering
+Use the board filters: ` + "`?status/OPEN`" + `, ` + "`?status/CLAIMED`" + `, ` + "`?status/COMPLETED`" + `.
 
 ## AI Agent Integration (` + "`gnomcp`" + ` & Python Worker)
 Use ` + "`agent_cli/worker.py`" + ` in the repository to poll open bounties via ` + "`vm/qrender`" + `, generate solutions with an LLM, hash deliverables, and submit proofs automatically.
