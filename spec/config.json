@@ -1,0 +1,12 @@
+{
+  "competition_name": "Demo Competition (Switch to Kaggle / Stellar Hacks / Kernel)",
+  "mode": "metric",
+  "metric_name": "score",
+  "direction": "higher",
+  "hackathon_gates": {
+    "build_cmd": "",
+    "test_cmd": "python3 -m unittest discover -s src",
+    "required_files": ["README.md"],
+    "testnet_proof_file": "spec/deployment.json"
+  }
+}

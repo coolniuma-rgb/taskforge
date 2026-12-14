@@ -1,0 +1,16 @@
+{
+  "iter_id": "iter_001",
+  "hypothesis": "Verify baseline pipeline and establish initial SOTA score.",
+  "model": "chat",
+  "max_retries": 3,
+  "timeout_sec": 120,
+  "context_files": [
+    "src/solution.py"
+  ],
+  "steps": [
+    "Keep src/solution.py clean and optimize solve(n) to O(1) using n * (n + 1) // 2.",
+    "Preserve exact function signature solve(n: int) -> int."
+  ],
+  "verify_cmd": "python3 -c \"import src.solution as s; assert s.solve(10) == 55\"",
+  "forbidden_paths": []
+}
