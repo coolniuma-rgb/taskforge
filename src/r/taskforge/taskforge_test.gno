@@ -15,9 +15,10 @@ func resetState() {
 	completedCounter = 0
 }
 
-func TestFullBountyLifecycle(t *testing.T) {
-	resetState()
+func TestFullBountyLifecycle(cur realm, t *testing.T) {
+	defer resetState()
 
+	pkgAddr := chain.PackageAddress("gno.land/r/taskforge/bounties")
 	poster := address("g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5")
 	worker := address("g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj")
 	reward := chain.NewCoins(chain.NewCoin(Denom, 500_000))
@@ -25,7 +26,7 @@ func TestFullBountyLifecycle(t *testing.T) {
 	// 1. Register AI Agent
 	testing.SetOriginCaller(worker)
 	testing.SetRealm(testing.NewUserRealm(worker))
-	RegisterAgent(cross, "DeepSeek-Worker-01", "code,audit,research", "mcp://taskforge-worker")
+	RegisterAgent(cross(cur), "DeepSeek-Worker-01", "code,audit,research", "mcp://taskforge-worker")
 	if GetAgentCount() != 1 {
 		t.Fatalf("expected 1 agent, got %d", GetAgentCount())
 	}
@@ -34,9 +35,9 @@ func TestFullBountyLifecycle(t *testing.T) {
 	testing.SetOriginCaller(poster)
 	testing.SetRealm(testing.NewUserRealm(poster))
 	testing.SetOriginSend(reward)
-	testing.IssueCoins(testing.NewCodeRealm("gno.land/r/taskforge/bounties").Address(), reward)
+	testing.IssueCoins(pkgAddr, reward)
 
-	id := PostBounty(cross, "Audit Smart Contract", "Review escrow invariants", "All unit tests pass", 100)
+	id := PostBounty(cross(cur), "Audit Smart Contract", "Review escrow invariants", "All unit tests pass", 100)
 	testing.SetOriginSend(nil)
 	if id != 1 {
 		t.Fatalf("expected bounty id 1, got %d", id)
@@ -45,25 +46,25 @@ func TestFullBountyLifecycle(t *testing.T) {
 	// 3. Worker claims bounty
 	testing.SetOriginCaller(worker)
 	testing.SetRealm(testing.NewUserRealm(worker))
-	ClaimBounty(cross, id, "mcp://taskforge-worker")
+	ClaimBounty(cross(cur), id, "mcp://taskforge-worker")
 
 	// 4. Worker submits deliverable
-	SubmitWork(cross, id, "sha256:abc123def456", "https://github.com/example/pr/1", "Audit report attached")
+	SubmitWork(cross(cur), id, "sha256:abc123def456", "https://github.com/example/pr/1", "Audit report attached")
 
 	// 5. Poster rejects once to test revision loop
 	testing.SetOriginCaller(poster)
 	testing.SetRealm(testing.NewUserRealm(poster))
-	RejectSubmission(cross, id, "Please add gas benchmark section")
+	RejectSubmission(cross(cur), id, "Please add gas benchmark section")
 
 	// 6. Worker resubmits
 	testing.SetOriginCaller(worker)
 	testing.SetRealm(testing.NewUserRealm(worker))
-	SubmitWork(cross, id, "sha256:789finalhash", "https://github.com/example/pr/1", "Added gas benchmark")
+	SubmitWork(cross(cur), id, "sha256:789finalhash", "https://github.com/example/pr/1", "Added gas benchmark")
 
 	// 7. Poster approves and pays
 	testing.SetOriginCaller(poster)
 	testing.SetRealm(testing.NewUserRealm(poster))
-	ApproveAndPay(cross, id)
+	ApproveAndPay(cross(cur), id)
 
 	total, completed, escrowed, paid := GetStats()
 	if total != 1 || completed != 1 || escrowed != 0 || paid != 500_000 {
@@ -88,25 +89,63 @@ func TestFullBountyLifecycle(t *testing.T) {
 	if !strings.Contains(agentsPage, "DeepSeek-Worker-01") {
 		t.Fatalf("agents render missing registered agent")
 	}
+	helpPage := Render("help")
+	if !strings.Contains(helpPage, "TaskForge Quick-Start Guide") {
+		t.Fatalf("help render missing expected content")
+	}
 }
 
-func TestCancelOpenBountyRefundsEscrow(t *testing.T) {
-	resetState()
+func TestCancelOpenBountyRefundsEscrow(cur realm, t *testing.T) {
+	defer resetState()
 
+	pkgAddr := chain.PackageAddress("gno.land/r/taskforge/bounties")
 	poster := address("g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5")
 	reward := chain.NewCoins(chain.NewCoin(Denom, 250_000))
 
 	testing.SetOriginCaller(poster)
 	testing.SetRealm(testing.NewUserRealm(poster))
 	testing.SetOriginSend(reward)
-	testing.IssueCoins(testing.NewCodeRealm("gno.land/r/taskforge/bounties").Address(), reward)
+	testing.IssueCoins(pkgAddr, reward)
 
-	id := PostBounty(cross, "Temp Task", "Will cancel", "N/A", 50)
+	id := PostBounty(cross(cur), "Temp Task", "Will cancel", "N/A", 50)
 	testing.SetOriginSend(nil)
 
-	CancelBounty(cross, id)
+	CancelBounty(cross(cur), id)
 	_, _, escrowed, paid := GetStats()
 	if escrowed != 0 || paid != 0 {
 		t.Fatalf("expected escrowed=0 paid=0 after cancel, got escrowed=%d paid=%d", escrowed, paid)
+	}
+}
+
+func TestSecurityGuardrails(cur realm, t *testing.T) {
+	defer resetState()
+
+	pkgAddr := chain.PackageAddress("gno.land/r/taskforge/bounties")
+	poster := address("g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5")
+	attacker := address("g1us8428u2a5satrlxzagqqa5m6vmuze025anjlj")
+	reward := chain.NewCoins(chain.NewCoin(Denom, 100_000))
+
+	testing.SetOriginCaller(poster)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(reward)
+	testing.IssueCoins(pkgAddr, reward)
+
+	id := PostBounty(cross(cur), "Protected Task", "Security test", "Only poster cancels", 50)
+	testing.SetOriginSend(nil)
+
+	// Poster cannot claim own bounty (use Gno's revive for cross-realm panics)
+	if r := revive(func() {
+		ClaimBounty(cross(cur), id, "mcp://self")
+	}); r == nil {
+		t.Fatalf("expected panic when poster claims own bounty")
+	}
+
+	// Attacker cannot cancel poster's bounty
+	testing.SetOriginCaller(attacker)
+	testing.SetRealm(testing.NewUserRealm(attacker))
+	if r := revive(func() {
+		CancelBounty(cross(cur), id)
+	}); r == nil {
+		t.Fatalf("expected panic when non-poster tries to cancel bounty")
 	}
 }

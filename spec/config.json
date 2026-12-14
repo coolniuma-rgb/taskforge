@@ -4,7 +4,7 @@
   "metric_name": "hackathon_gate_score",
   "direction": "higher",
   "hackathon_gates": {
-    "build_cmd": "sh -c 'if command -v gno >/dev/null 2>&1; then cd src/r/taskforge && gno test -v .; else echo \"gno CLI not installed yet (install Go + gno to run live VM tests)\" && exit 1; fi'",
+    "build_cmd": "cd src/r/taskforge && GNOROOT=/Users/cuimengyuan/.gemini/antigravity/scratch/tools/gno /Users/cuimengyuan/.gemini/antigravity/scratch/tools/bin/gno test -v .",
     "test_cmd": "python3 -m py_compile agent_cli/worker.py",
     "required_files": [
       "README.md",

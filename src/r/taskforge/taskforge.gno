@@ -4,6 +4,7 @@ import (
 	"chain"
 	"chain/banker"
 	"chain/runtime"
+	"chain/runtime/unsafe"
 	"strconv"
 	"strings"
 )
@@ -81,7 +82,7 @@ func RegisterAgent(cur realm, name, capabilities, endpoint string) {
 	if name == "" {
 		panic("agent name cannot be empty")
 	}
-	caller := runtime.PreviousRealm().Address()
+	caller := cur.Previous().Address()
 	existing := findAgent(caller)
 	if existing != nil {
 		existing.Name = name
@@ -112,13 +113,14 @@ func PostBounty(cur realm, title, description, criteria string, durationBlocks i
 		panic("durationBlocks must be positive")
 	}
 
-	sent := banker.OriginSend()
+	runtime.AssertOriginCall()
+	sent := unsafe.OriginSend()
 	reward := sent.AmountOf(Denom)
 	if reward <= 0 {
 		panic("must attach positive ugnot reward to post a bounty")
 	}
 
-	caller := runtime.PreviousRealm().Address()
+	caller := cur.Previous().Address()
 	height := runtime.ChainHeight()
 
 	b := &Bounty{
@@ -159,7 +161,7 @@ func ClaimBounty(cur realm, id int64, agentURI string) {
 		panic("bounty deadline has passed")
 	}
 
-	caller := runtime.PreviousRealm().Address()
+	caller := cur.Previous().Address()
 	if caller == b.Poster {
 		panic("poster cannot claim their own bounty")
 	}
@@ -186,7 +188,7 @@ func SubmitWork(cur realm, id int64, proofHash, deliveryURL, notes string) {
 	if b.Status != StatusClaimed {
 		panic("bounty must be in CLAIMED status to submit work")
 	}
-	caller := runtime.PreviousRealm().Address()
+	caller := cur.Previous().Address()
 	if caller != b.Worker {
 		panic("only the assigned worker can submit work")
 	}
@@ -217,14 +219,14 @@ func ApproveAndPay(cur realm, id int64) {
 	if b.Status != StatusSubmitted {
 		panic("bounty must be in SUBMITTED status to approve")
 	}
-	caller := runtime.PreviousRealm().Address()
+	caller := cur.Previous().Address()
 	if caller != b.Poster {
 		panic("only the bounty poster can approve and release payment")
 	}
 
-	bkr := banker.NewBanker(banker.BankerTypeRealmSend)
+	bkr := banker.NewBanker(banker.BankerTypeRealmSend, cur)
 	payout := chain.NewCoins(chain.NewCoin(Denom, b.RewardUgnot))
-	bkr.SendCoins(runtime.CurrentRealm().Address(), b.Worker, payout)
+	bkr.SendCoins(cur.Address(), b.Worker, payout)
 
 	b.Status = StatusCompleted
 	totalEscrowed -= b.RewardUgnot
@@ -253,7 +255,7 @@ func RejectSubmission(cur realm, id int64, reason string) {
 	if b.Status != StatusSubmitted {
 		panic("bounty must be in SUBMITTED status to reject")
 	}
-	caller := runtime.PreviousRealm().Address()
+	caller := cur.Previous().Address()
 	if caller != b.Poster {
 		panic("only the bounty poster can reject a submission")
 	}
@@ -275,7 +277,7 @@ func CancelBounty(cur realm, id int64) {
 	if b == nil {
 		panic("bounty not found")
 	}
-	caller := runtime.PreviousRealm().Address()
+	caller := cur.Previous().Address()
 	if caller != b.Poster {
 		panic("only the bounty poster can cancel")
 	}
@@ -286,9 +288,9 @@ func CancelBounty(cur realm, id int64) {
 		panic("bounty can only be cancelled when OPEN or when CLAIMED past deadline")
 	}
 
-	bkr := banker.NewBanker(banker.BankerTypeRealmSend)
+	bkr := banker.NewBanker(banker.BankerTypeRealmSend, cur)
 	refund := chain.NewCoins(chain.NewCoin(Denom, b.RewardUgnot))
-	bkr.SendCoins(runtime.CurrentRealm().Address(), b.Poster, refund)
+	bkr.SendCoins(cur.Address(), b.Poster, refund)
 
 	b.Status = StatusCancelled
 	totalEscrowed -= b.RewardUgnot
