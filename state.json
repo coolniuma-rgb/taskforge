@@ -1,8 +1,8 @@
 {
-  "sota_version": 1,
-  "sota_tag": "sota-v1-iter_001",
-  "sota_iter": "iter_001",
-  "sota_score": 71.0,
+  "sota_version": 2,
+  "sota_tag": "sota-v2-iter_002",
+  "sota_iter": "iter_002",
+  "sota_score": 83.0,
   "metric_name": "hackathon_sota_score",
   "direction": "higher",
   "history": [
@@ -13,6 +13,14 @@
       "tag": "sota-v1-iter_001",
       "summary": "TaskForge MVP + onyx-1 testnet deployment + 3 passing GnoVM tests",
       "timestamp": "2026-12-14T15:52:00"
+    },
+    {
+      "iter": "iter_002",
+      "score": 83.0,
+      "decision": "PROMOTE_SOTA",
+      "tag": "sota-v2-iter_002",
+      "summary": "Added TopUpBounty, ReleaseClaim, gnoweb status filters, and 6 new edge-case tests (9/9 PASS)",
+      "timestamp": "2026-12-14T16:06:32"
     }
   ]
 }
