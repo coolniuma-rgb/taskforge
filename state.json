@@ -1,8 +1,8 @@
 {
-  "sota_version": 2,
-  "sota_tag": "sota-v2-iter_002",
-  "sota_iter": "iter_002",
-  "sota_score": 83.0,
+  "sota_version": 3,
+  "sota_tag": "sota-v3-iter_003",
+  "sota_iter": "iter_003",
+  "sota_score": 85.0,
   "metric_name": "hackathon_sota_score",
   "direction": "higher",
   "history": [
@@ -21,6 +21,14 @@
       "tag": "sota-v2-iter_002",
       "summary": "Added TopUpBounty, ReleaseClaim, gnoweb status filters, and 6 new edge-case tests (9/9 PASS)",
       "timestamp": "2026-12-14T16:06:32"
+    },
+    {
+      "iter": "iter_003",
+      "score": 85.0,
+      "decision": "PROMOTE_SOTA",
+      "tag": "sota-v3-iter_003",
+      "summary": "Added on-chain bounty discussion comments (Comment struct, Comments field, AddComment with author/height and CommentAdded event), exported GetOpenBountyIDs for realm/agent queries, rendered the Comments section plus AddComment/TopUpBounty gnokey examples, and added two new tests (comments/open IDs and agent profile update) while keeping the existing 9 tests intact.",
+      "timestamp": "2026-12-14T16:13:31"
     }
   ]
 }
