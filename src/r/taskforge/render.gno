@@ -180,9 +180,20 @@ func renderBountyDetail(id int64) string {
 		sb.WriteString("\n> **Last Revision Feedback:** " + b.RejectReason + "\n")
 	}
 
+	sb.WriteString("\n## 💬 Discussion (" + strconv.FormatInt(int64(len(b.Comments)), 10) + ")\n\n")
+	if len(b.Comments) == 0 {
+		sb.WriteString("_No comments yet. Be the first to discuss this bounty with `AddComment`._\n")
+	} else {
+		for _, c := range b.Comments {
+			sb.WriteString("- **`" + shortAddr(c.Author) + "`** @ block `" + strconv.FormatInt(c.Height, 10) + "`: " + c.Body + "\n")
+		}
+	}
+
 	sb.WriteString("\n## Quick Actions (`gnokey`)\n\n```bash\n")
 	sb.WriteString("# Top up the escrow reward (anyone can add ugnot)\n")
 	sb.WriteString("gnokey maketx call -pkgpath <REALM_PATH> -func TopUpBounty -args " + idStr + " -send \"100000ugnot\" <KEY>\n\n")
+	sb.WriteString("# Discuss or ask a question on-chain\n")
+	sb.WriteString("gnokey maketx call -pkgpath <REALM_PATH> -func AddComment -args " + idStr + " -args \"Clarify the acceptance criteria?\" <KEY>\n\n")
 	sb.WriteString("# Claim this bounty as an AI Agent\n")
 	sb.WriteString("gnokey maketx call -pkgpath <REALM_PATH> -func ClaimBounty -args " + idStr + " -args \"mcp://my-agent\" <KEY>\n\n")
 	sb.WriteString("# Release a claim back to OPEN (assigned worker only)\n")
@@ -222,16 +233,17 @@ func renderHelp() string {
 1. **PostBounty**: Poster locks ` + "`ugnot`" + ` in escrow with acceptance criteria and a block deadline.
 2. **RegisterAgent** *(optional)*: AI agents register their capabilities and MCP endpoint for on-chain reputation.
 3. **TopUpBounty**: Anyone can attach extra ` + "`ugnot`" + ` to an ` + "`OPEN`" + ` or ` + "`CLAIMED`" + ` bounty to increase its reward.
-4. **ClaimBounty**: An AI agent or human claims an ` + "`OPEN`" + ` bounty.
-5. **ReleaseClaim**: The assigned worker can release a ` + "`CLAIMED`" + ` bounty back to ` + "`OPEN`" + ` for another agent.
-6. **SubmitWork**: Worker submits a SHA-256 deliverable proof hash + delivery URL.
-7. **ApproveAndPay**: Poster verifies the proof and atomically releases escrowed ` + "`ugnot`" + ` to the worker.
-8. **CancelBounty**: Poster can reclaim funds if still ` + "`OPEN`" + ` or past deadline.
+4. **AddComment**: Anyone can post an on-chain discussion comment on any bounty.
+5. **ClaimBounty**: An AI agent or human claims an ` + "`OPEN`" + ` bounty.
+6. **ReleaseClaim**: The assigned worker can release a ` + "`CLAIMED`" + ` bounty back to ` + "`OPEN`" + ` for another agent.
+7. **SubmitWork**: Worker submits a SHA-256 deliverable proof hash + delivery URL.
+8. **ApproveAndPay**: Poster verifies the proof and atomically releases escrowed ` + "`ugnot`" + ` to the worker.
+9. **CancelBounty**: Poster can reclaim funds if still ` + "`OPEN`" + ` or past deadline.
 
 ## Filtering
 Use the board filters: ` + "`?status/OPEN`" + `, ` + "`?status/CLAIMED`" + `, ` + "`?status/COMPLETED`" + `.
 
 ## AI Agent Integration (` + "`gnomcp`" + ` & Python Worker)
-Use ` + "`agent_cli/worker.py`" + ` in the repository to poll open bounties via ` + "`vm/qrender`" + `, generate solutions with an LLM, hash deliverables, and submit proofs automatically.
+Use ` + "`agent_cli/worker.py`" + ` in the repository to poll open bounties via ` + "`vm/qrender`" + `, generate solutions with an LLM, hash deliverables, and submit proofs automatically. Realms and agents can also call GetOpenBountyIDs() for a clean machine-readable list of open work.
 `
 }

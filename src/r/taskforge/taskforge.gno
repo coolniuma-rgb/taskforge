@@ -19,6 +19,13 @@ const (
 	StatusCancelled = "CANCELLED"
 )
 
+// Comment is an on-chain discussion message attached to a bounty.
+type Comment struct {
+	Author address
+	Body   string
+	Height int64
+}
+
 // Bounty represents an escrowed on-chain task that humans or AI agents can claim and complete.
 type Bounty struct {
 	ID              int64
@@ -36,6 +43,7 @@ type Bounty struct {
 	DeliveryURL     string
 	SubmissionNotes string
 	RejectReason    string
+	Comments        []Comment
 }
 
 // AgentProfile tracks registered AI agents and their on-chain reputation.
@@ -176,6 +184,33 @@ func TopUpBounty(cur realm, id int64) {
 		"sender", caller.String(),
 		"top_up_ugnot", strconv.FormatInt(amount, 10),
 		"new_reward_ugnot", strconv.FormatInt(b.RewardUgnot, 10),
+	)
+}
+
+// AddComment appends an on-chain discussion comment to an existing bounty.
+func AddComment(cur realm, id int64, body string) {
+	b := findBounty(id)
+	if b == nil {
+		panic("bounty not found")
+	}
+	body = strings.TrimSpace(body)
+	if body == "" {
+		panic("comment body cannot be empty")
+	}
+
+	caller := cur.Previous().Address()
+	c := Comment{
+		Author: caller,
+		Body:   body,
+		Height: runtime.ChainHeight(),
+	}
+	b.Comments = append(b.Comments, c)
+
+	chain.Emit(
+		"CommentAdded",
+		"id", strconv.FormatInt(b.ID, 10),
+		"author", caller.String(),
+		"height", strconv.FormatInt(c.Height, 10),
 	)
 }
 
@@ -363,6 +398,19 @@ func CancelBounty(cur realm, id int64) {
 		"poster", b.Poster.String(),
 		"refund_ugnot", strconv.FormatInt(b.RewardUgnot, 10),
 	)
+}
+
+// GetOpenBountyIDs returns the IDs of all bounties currently in OPEN status.
+// This helper is exported so other Gno realms and AI agents (e.g. gnomcp)
+// can query open work cleanly without parsing rendered Markdown.
+func GetOpenBountyIDs() []int64 {
+	ids := make([]int64, 0, len(bounties))
+	for _, b := range bounties {
+		if b.Status == StatusOpen {
+			ids = append(ids, b.ID)
+		}
+	}
+	return ids
 }
 
 // GetBountyCount returns total created bounties.
