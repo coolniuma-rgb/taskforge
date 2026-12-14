@@ -1,0 +1,18 @@
+{
+  "sota_version": 1,
+  "sota_tag": "sota-v1-iter_001",
+  "sota_iter": "iter_001",
+  "sota_score": 99.999,
+  "metric_name": "score",
+  "direction": "higher",
+  "history": [
+    {
+      "iter": "iter_001",
+      "score": 99.999,
+      "decision": "PROMOTE_SOTA",
+      "tag": "sota-v1-iter_001",
+      "summary": "Baseline dry-run verification",
+      "timestamp": "2026-12-14T14:13:49"
+    }
+  ]
+}
