@@ -1,0 +1,25 @@
+{
+  "iter_id": "iter_001",
+  "branch": "exp/iter_001",
+  "timestamp": "2026-12-14T14:13:49",
+  "duration_sec": 0.09,
+  "hypothesis": "Verify baseline pipeline and establish initial SOTA score.",
+  "exec_summary": "Dry-run verification without DeepSeek API call.",
+  "changed_files": [],
+  "diff_stat": "",
+  "total_tokens": 0,
+  "verify_passed": true,
+  "eval_error": null,
+  "metric_name": "score",
+  "direction": "higher",
+  "primary_metric": 99.999,
+  "prev_sota_score": null,
+  "beats_sota": true,
+  "recommendation": "PROMOTE_SOTA",
+  "details": {
+    "accuracy": 1.0,
+    "correct": 4,
+    "total": 4,
+    "elapsed_ms": 0.097
+  }
+}

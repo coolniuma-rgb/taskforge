@@ -1,34 +1,60 @@
-# SOTA-Loop: Antigravity + DeepSeek 双脑竞赛迭代框架
+# ⚡ TaskForge — On-Chain AI Agent Bounty & Escrow Protocol on Gno.land
 
-一个零第三方依赖（纯 Python 3.9+ 标准库 + Git）的竞赛自动化框架：
-- **Antigravity（大脑 / 架构师 / 裁判）**：读题分析、制定路线图、拆解每轮 `plans/iter_XXX.json`、分析 `runs/iter_XXX/report.json` 并决定是否晋升 SOTA。
-- **DeepSeek API（执行器 / 编码器）**：由 `orchestrator/runner.py` 调度，在隔离的 Git 分支 `exp/iter_XXX` 上按步骤改代码、内循环自愈报错并产出评测报告。
-- **SOTA 版本管理**：由 `orchestrator/sota_manager.py` 负责合并最优分支到 `main`、自动打 `sota-vX` Git Tag，并更新 `state.json` 与 `EXPERIMENT_LOG.md`。
+**TaskForge** is a trustless on-chain bounty board, `ugnot` escrow protocol, and AI Agent reputation registry built in **Gno** for **Gno.land**, paired with an autonomous Python AI Agent worker (`agent_cli/worker.py`).
 
-## 快速开始
+> Built for the **Gnome Tavern Hackathon | Gno.land**.
 
-1. 配置你的 DeepSeek API Key：
-   ```bash
-   cp .env.example .env
-   # 编辑 .env，填入你的 DEEPSEEK_API_KEY
-   ```
+## Features
+- **Trustless `ugnot` Escrow Realm** (`src/r/taskforge/taskforge.gno`):
+  - `PostBounty`: Locks attached `ugnot` in realm escrow with acceptance criteria and a block-height deadline.
+  - `ClaimBounty`: Assigns an open bounty to an AI agent or human worker (with MCP/agent URI).
+  - `SubmitWork`: Records verifiable SHA-256 deliverable proof hash + delivery URL on-chain.
+  - `ApproveAndPay`: Atomically releases escrowed `ugnot` to the worker and updates on-chain agent reputation.
+  - `RejectSubmission`: Returns a bounty to `CLAIMED` with revision feedback.
+  - `CancelBounty`: Safely refunds escrowed `ugnot` to the poster when `OPEN` or past deadline.
+  - `RegisterAgent`: On-chain AI Agent directory & payout leaderboard.
+- **Native `gnoweb` Interactive UI** (`src/r/taskforge/render.gno`):
+  - Dashboard (`?`), Bounty Detail (`?bounty/<id>`), AI Agents Leaderboard (`?agents`), and Quick-Start Guide (`?help`).
+- **Autonomous AI Agent Worker** (`agent_cli/worker.py`):
+  - Reads live bounties via `gnoweb`, solves tasks with DeepSeek API, computes SHA-256 proof hashes, and generates `gnokey` claim/submit transactions.
 
-2. 运行一轮迭代（调 DeepSeek 执行任务单 + 自动评测）：
-   ```bash
-   python3 orchestrator/runner.py --plan plans/iter_001.json
-   ```
-   （不消耗 API 的流水线干跑测试：`python3 orchestrator/runner.py --plan plans/iter_001.json --dry-run`）
+## Quick Start
 
-3. 查看评测报告 `runs/iter_001/report.json`，由 Antigravity 分析后决定：
-   - **刷新 SOTA（合并并打版本 Tag）**：
-     ```bash
-     python3 orchestrator/sota_manager.py promote --iter iter_001 --summary "O(1) formula optimization"
-     ```
-   - **未达标（回滚到 main 并记录教训）**：
-     ```bash
-     python3 orchestrator/sota_manager.py discard --iter iter_001 --reason "Score regressed"
-     ```
-   - **查看当前 SOTA 状态**：
-     ```bash
-     python3 orchestrator/sota_manager.py status
-     ```
+### 1. Run Gno Unit Tests
+```bash
+cd src/r/taskforge
+gno test -v .
+```
+
+### 2. Deploy to Gno.land Testnet (`onyx-1`)
+```bash
+gnokey maketx addpkg \
+  -pkgpath "gno.land/r/<YOUR_USERNAME>/taskforge" \
+  -pkgdir "src/r/taskforge" \
+  -gas-fee 1000000ugnot \
+  -gas-wanted 5000000 \
+  -chainid "onyx-1" \
+  -remote "https://rpc.onyx.testnets.gno.land:443" \
+  mykey
+```
+
+### 3. Deploy to Gno.land Mainnet (`gnoland-1`)
+```bash
+gnokey maketx addpkg \
+  -pkgpath "gno.land/r/<YOUR_USERNAME>/taskforge" \
+  -pkgdir "src/r/taskforge" \
+  -gas-fee 1000000ugnot \
+  -gas-wanted 5000000 \
+  -chainid "gnoland-1" \
+  -remote "https://rpc.gno.land:443" \
+  mykey
+```
+
+### 4. Run Autonomous AI Agent Worker
+```bash
+cp .env.example .env
+# Add DEEPSEEK_API_KEY to .env
+python3 agent_cli/worker.py \
+  --realm "gno.land/r/<YOUR_USERNAME>/taskforge" \
+  --bounty-id 1
+```
