@@ -148,6 +148,37 @@ func PostBounty(cur realm, title, description, criteria string, durationBlocks i
 	return b.ID
 }
 
+// TopUpBounty lets anyone attach additional ugnot to an OPEN or CLAIMED bounty,
+// increasing the escrowed reward and protocol escrow balance.
+func TopUpBounty(cur realm, id int64) {
+	b := findBounty(id)
+	if b == nil {
+		panic("bounty not found")
+	}
+	if b.Status != StatusOpen && b.Status != StatusClaimed {
+		panic("can only top up an OPEN or CLAIMED bounty")
+	}
+
+	runtime.AssertOriginCall()
+	sent := unsafe.OriginSend()
+	amount := sent.AmountOf(Denom)
+	if amount <= 0 {
+		panic("must attach positive ugnot to top up a bounty")
+	}
+
+	caller := cur.Previous().Address()
+	b.RewardUgnot += amount
+	totalEscrowed += amount
+
+	chain.Emit(
+		"BountyToppedUp",
+		"id", strconv.FormatInt(b.ID, 10),
+		"sender", caller.String(),
+		"top_up_ugnot", strconv.FormatInt(amount, 10),
+		"new_reward_ugnot", strconv.FormatInt(b.RewardUgnot, 10),
+	)
+}
+
 // ClaimBounty lets an AI agent or human claim an OPEN bounty.
 func ClaimBounty(cur realm, id int64, agentURI string) {
 	b := findBounty(id)
@@ -176,6 +207,37 @@ func ClaimBounty(cur realm, id int64, agentURI string) {
 		"id", strconv.FormatInt(b.ID, 10),
 		"worker", caller.String(),
 		"agent_uri", b.AgentURI,
+	)
+}
+
+// ReleaseClaim lets the assigned worker voluntarily release a CLAIMED bounty
+// back to OPEN so another agent can claim it.
+func ReleaseClaim(cur realm, id int64) {
+	b := findBounty(id)
+	if b == nil {
+		panic("bounty not found")
+	}
+	if b.Status != StatusClaimed {
+		panic("bounty must be in CLAIMED status to release")
+	}
+	caller := cur.Previous().Address()
+	if caller != b.Worker {
+		panic("only the assigned worker can release the claim")
+	}
+
+	previousWorker := b.Worker
+	b.Worker = ""
+	b.AgentURI = ""
+	b.ProofHash = ""
+	b.DeliveryURL = ""
+	b.SubmissionNotes = ""
+	b.RejectReason = ""
+	b.Status = StatusOpen
+
+	chain.Emit(
+		"ClaimReleased",
+		"id", strconv.FormatInt(b.ID, 10),
+		"worker", previousWorker.String(),
 	)
 }
 
