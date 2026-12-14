@@ -1,8 +1,10 @@
 {
   "network": "onyx-1",
-  "realm_path": "",
-  "gnoweb_url": "",
-  "tx_hash": "",
+  "realm_path": "gno.land/r/g16vny0uvtqrj6me4hxstuteqwyn4snye8hfe7l4/taskforge",
+  "gnoweb_url": "https://onyx.testnets.gno.land/r/g16vny0uvtqrj6me4hxstuteqwyn4snye8hfe7l4/taskforge",
+  "tx_hash": "Wmnji6YTiODSYDU0xQXmh3D4VyqmM8vBY5DtYLFIMoo=",
+  "block_height": 1849958,
+  "deployer_address": "g16vny0uvtqrj6me4hxstuteqwyn4snye8hfe7l4",
   "mainnet_realm_path": "",
   "mainnet_gnoweb_url": "",
   "mainnet_tx_hash": ""
