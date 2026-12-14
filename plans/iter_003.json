@@ -1,0 +1,24 @@
+{
+  "iter_id": "iter_003",
+  "hypothesis": "Add on-chain bounty discussion comments (AddComment), composable GetOpenBountyIDs() query helper for other realms and gnomcp agents, and 2 additional unit tests to reach 11 passing GnoVM tests and max out local SOTA score (85.0).",
+  "model": "chat",
+  "max_retries": 3,
+  "timeout_sec": 180,
+  "context_files": [
+    "src/r/taskforge/taskforge.gno",
+    "src/r/taskforge/render.gno",
+    "src/r/taskforge/taskforge_test.gno"
+  ],
+  "steps": [
+    "In src/r/taskforge/taskforge.gno: add a Comment struct (Author address, Body string, Height int64) and a Comments []Comment field on Bounty.",
+    "In src/r/taskforge/taskforge.gno: add AddComment(cur realm, id int64, body string) which validates non-empty body and existing bounty, appends the comment with cur.Previous().Address() and runtime.ChainHeight(), and emits CommentAdded.",
+    "In src/r/taskforge/taskforge.gno: add GetOpenBountyIDs() []int64 returning all bounty IDs currently in StatusOpen so other Gno realms and AI agents can query open work cleanly.",
+    "In src/r/taskforge/render.gno: display the Comments section on renderBountyDetail(id) (showing author shortAddr, block height, and body) and add a gnokey example for TopUpBounty and AddComment.",
+    "In src/r/taskforge/taskforge_test.gno: keep all 9 existing tests intact and add 2 new tests: TestBountyCommentsAndOpenIDs (verifies AddComment, empty comment panic via revive(), Render('bounty/1') shows comment, and GetOpenBountyIDs() updates when claimed) and TestAgentProfileUpdate (verifies calling RegisterAgent twice updates name/capabilities without creating a duplicate).",
+    "IMPORTANT: Use exact Gno 0.9 APIs already in the codebase (cur.Previous().Address(), cur.Address(), banker.NewReadonlyBanker().GetCoins(addr), banker.NewBanker(banker.BankerTypeRealmSend, cur), cross(cur), revive()). Never call chain.Balance."
+  ],
+  "verify_cmd": "cd src/r/taskforge && GNOROOT=/Users/cuimengyuan/.gemini/antigravity/scratch/tools/gno /Users/cuimengyuan/.gemini/antigravity/scratch/tools/bin/gno test -v .",
+  "forbidden_paths": [
+    "src/r/taskforge/gnomod.toml"
+  ]
+}
